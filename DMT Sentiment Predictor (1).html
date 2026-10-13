@@ -1,0 +1,1025 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>DMT Sentiment Predictor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one white app header over a pistachio page; white cards in a 3-column-capable grid; tabs switch Overview, Sentiment, Segments, Success model, Predict. */
+:root{
+ --bg:#E7F1D0; --bg-2:#F4F9E8; --card:#FFFFFF;
+ --line:#CFE0AE; --line-soft:#E4EDCF;
+ --ink:#1F2B18; --ink-2:#44553A; --muted:#5B6B4E;
+ --brand:#3F6B2A; --brand-hover:#335823; --brand-ink:#FFFFFF; --pist:#93C572; --pist-soft:#DCEBBE;
+ --pos:#2F6B35; --neu:#C68A14; --neg:#C4492F;
+ --display:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif;
+ --body:'Figtree','Segoe UI',system-ui,sans-serif;
+ --mono:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;
+ color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:auto}
+body{background:var(--bg);color:var(--ink);font:400 15px/1.5 var(--body);margin:0}
+.app{max-width:1160px;margin:0 auto;padding-inline:clamp(16px,3vw,28px);padding-block:0 56px}
+h1,h2,h3,h4{font-family:var(--display);margin:0;text-wrap:balance;font-weight:700;letter-spacing:-0.01em}
+h2{font-size:24px;line-height:1.2}
+h3{font-size:18px;line-height:1.25}
+h4{font-size:15px}
+p{margin:0}
+.muted{color:var(--muted)}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.eyebrow{font:600 11px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+
+/* header */
+.top{background:var(--card);border-bottom:1px solid var(--line);margin-inline:calc(-1*clamp(16px,3vw,28px));padding:14px clamp(16px,3vw,28px);display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand svg{flex:none}
+.brand-name{font:700 19px/1.1 var(--display);letter-spacing:-.01em}
+.brand-sub{font-size:12.5px;color:var(--muted)}
+.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{appearance:none;font:600 14px/1 var(--body);padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{background:var(--bg-2)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.btn.primary:hover{background:var(--brand-hover)}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.file:focus-visible+label.btn{outline:2px solid var(--brand);outline-offset:2px}
+
+/* notice */
+#notice{margin-top:14px}
+.notice{padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-size:14px}
+.notice.err{border-color:#E4A18C;background:#FCEDE6;color:#7A2813}
+.notice.ok{background:var(--pist-soft);border-color:var(--pist)}
+
+/* tabs */
+.tabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line);margin-top:18px;scrollbar-width:thin}
+.tab{appearance:none;background:none;border:0;border-bottom:3px solid transparent;font:600 14.5px/1 var(--body);color:var(--muted);padding:12px 14px 11px;cursor:pointer;white-space:nowrap}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--brand)}
+.panel{padding-top:22px;display:flex;flex-direction:column;gap:20px}
+
+/* cards */
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;min-width:0}
+.card.tint{background:var(--bg-2)}
+.card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.card-head p{color:var(--muted);max-width:62ch;margin-top:4px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.grid2{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.lead{max-width:70ch;color:var(--ink-2);font-size:16px}
+.lead b{color:var(--ink)}
+
+.algo{display:flex;flex-direction:column;gap:8px}
+.algo .kind{font:600 11px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;color:var(--brand)}
+.algo h3{font-size:20px}
+.algo p{color:var(--ink-2);font-size:14px;flex:1}
+.algo .metric{display:flex;align-items:baseline;gap:8px;padding-top:10px;border-top:1px solid var(--line-soft);margin-top:4px}
+.algo .metric b{font:500 26px/1 var(--mono);letter-spacing:-.02em}
+.algo .metric span{font-size:12.5px;color:var(--muted)}
+
+/* mix bars */
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--ink-2);margin-bottom:12px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.mixrow{display:grid;grid-template-columns:150px 1fr 150px;gap:12px;align-items:center;padding:7px 0}
+.mixrow .lab{font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.bar{display:flex;gap:2px;height:16px}
+.bar span{display:block;border-radius:3px;min-width:2px}
+.mixrow .num{font:400 12.5px var(--mono);color:var(--ink-2);text-align:right;font-variant-numeric:tabular-nums}
+@media (max-width:560px){.mixrow{grid-template-columns:1fr;gap:4px}.mixrow .num{text-align:left}}
+
+/* tables */
+.scroll{overflow:auto;max-width:100%}
+.scroll.tall{max-height:380px}
+.tbl{border-collapse:collapse;width:100%;font-size:13.5px}
+.tbl th{font:600 11px/1.2 var(--body);letter-spacing:.07em;text-transform:uppercase;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;white-space:nowrap}
+.tbl td{padding:8px 10px;border-bottom:1px solid var(--line-soft);white-space:nowrap}
+.tbl td.num,.tbl th.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono);font-size:12.5px}
+.tbl th.num{font-family:var(--body);font-size:11px}
+.tbl tbody tr:hover td{background:var(--bg-2)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:0}
+.scorebar{display:inline-block;width:56px;height:6px;border-radius:3px;background:var(--line-soft);margin-left:8px;vertical-align:1px;position:relative;overflow:hidden}
+.scorebar i{position:absolute;inset:0 auto 0 0;background:var(--brand);border-radius:3px}
+.cm td,.cm th{text-align:center}
+.cm tbody th{text-align:left;text-transform:none;letter-spacing:0;font:600 13px var(--body);color:var(--ink);background:var(--card);position:static}
+.cm td.diag{font-weight:700}
+
+/* chips */
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 10px;font:500 12.5px var(--mono);background:var(--bg-2);border:1px solid var(--line)}
+.chip.p{background:#DDEFD3;border-color:#B5D6A4}
+.chip.n{background:#FBE3D9;border-color:#EBB9A5}
+
+/* forms */
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field label{font:600 13px var(--body);color:var(--ink-2)}
+.field .hint{font-size:12.5px;color:var(--muted)}
+input[type=text],input[type=number],select,textarea{font:400 15px/1.4 var(--body);color:var(--ink);background:#fff;border:1px solid #BCD292;border-radius:6px;padding:10px 12px;width:100%;min-width:0}
+textarea{min-height:150px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--brand);outline-offset:1px;border-color:var(--brand)}
+.form-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+.seg button{appearance:none;border:0;background:#fff;font:600 14px var(--body);padding:9px 16px;cursor:pointer;color:var(--ink-2);border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--brand);color:var(--brand-ink)}
+
+/* sentiment explorer */
+.duo{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));margin-top:16px}
+.duo>div{border:1px solid var(--line-soft);border-radius:10px;padding:14px;background:var(--bg-2)}
+.verdict-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 10px}
+.pill{display:inline-flex;align-items:center;gap:6px;font:700 13px var(--body);padding:4px 11px;border-radius:999px;border:1px solid var(--line)}
+.pill.s0{background:#DDEFD3;border-color:#B5D6A4}
+.pill.s1{background:#EFEBD6;border-color:#D8D1B0}
+.pill.s2{background:#FBE3D9;border-color:#EBB9A5}
+.prob{display:grid;grid-template-columns:78px 1fr 52px;gap:10px;align-items:center;font-size:13px;padding:3px 0}
+.prob .tr{height:10px;border-radius:5px;background:var(--line-soft);overflow:hidden}
+.prob .tr i{display:block;height:100%;border-radius:5px}
+.prob .v{font:400 12.5px var(--mono);text-align:right}
+
+/* coefficient bars */
+.coef{display:grid;grid-template-columns:minmax(120px,210px) 1fr 64px;gap:12px;align-items:center;padding:6px 0;font-size:14px}
+.coef .track{position:relative;height:14px;background:var(--bg-2);border-radius:3px}
+.coef .track::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--muted)}
+.coef .track i{position:absolute;top:0;bottom:0;border-radius:3px}
+.coef .v{font:500 13px var(--mono);text-align:right}
+@media (max-width:560px){.coef{grid-template-columns:1fr 64px}.coef .track{grid-column:1/-1;order:3}}
+
+/* charts */
+.chart{width:100%;height:auto;display:block;max-width:760px}
+.chart text{font:11.5px var(--mono);fill:var(--muted)}
+.chart text.lbl{font:600 12.5px var(--body);fill:var(--ink);paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.chart .grid-l{stroke:var(--line-soft);stroke-width:1}
+.chart .axis{stroke:var(--line);stroke-width:1}
+.chart .t{font:600 11.5px var(--body);fill:var(--ink-2)}
+.tip{position:fixed;z-index:50;pointer-events:none;background:var(--ink);color:#F4F9E8;border-radius:8px;padding:8px 11px;font-size:12.5px;line-height:1.4;white-space:pre-line;max-width:260px;box-shadow:0 6px 20px rgba(31,43,24,.25)}
+
+/* prediction */
+.result{display:grid;gap:24px 36px;grid-template-columns:minmax(0,260px) minmax(0,1fr);align-items:center}
+@media (max-width:760px){.result{grid-template-columns:1fr}}
+.bigscore{font:700 76px/0.95 var(--display);letter-spacing:-.04em}
+.bigscore small{font:500 18px var(--mono);color:var(--muted);letter-spacing:0;margin-left:4px}
+.verdict{display:inline-flex;margin-top:12px;font:700 14px var(--body);padding:6px 12px;border-radius:999px;gap:6px}
+.v-hit{background:#CFE8BF;color:#1D4A20}.v-prom{background:#E4EFC9;color:#2B3D1D}.v-unc{background:#F4E8C4;color:#5C4600}.v-risk{background:#F8D9CC;color:#80290F}
+.meter-wrap{padding-top:34px}
+.meter{position:relative;display:flex;gap:3px;height:16px}
+.meter div{border-radius:4px}
+.b1{background:#F0C9B8}.b2{background:#EFE3B5}.b3{background:#CFE3A9}.b4{background:#93C572}
+.marker{position:absolute;top:-6px;width:4px;height:28px;background:var(--ink);border-radius:2px;transform:translateX(-2px)}
+.marker b{position:absolute;bottom:34px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;font:500 12px var(--mono);padding:3px 8px;border-radius:5px;white-space:nowrap}
+.meter-scale{display:flex;gap:3px;margin-top:8px;font-size:12px;color:var(--muted)}
+.meter-scale span{text-align:center;white-space:nowrap}
+.stack{display:flex;flex-direction:column;gap:14px}
+.srow{display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:start}
+.srow .n{font:500 12px var(--mono);width:34px;height:26px;display:grid;place-items:center;border-radius:6px;background:var(--pist-soft);color:var(--ink)}
+.drv{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--line-soft)}
+.drv:last-child{border-bottom:0}
+.drv b{font-weight:600}
+.drv .pts{font:500 14px var(--mono);text-align:right}
+.drv .why{grid-column:1/-1;font-size:13.5px;color:var(--ink-2)}
+.up{color:var(--pos)}.down{color:#B4401F}
+.empty{padding:28px;border:1.5px dashed var(--line);border-radius:12px;text-align:center;color:var(--muted)}
+.note{font-size:13px;color:var(--muted);max-width:72ch}
+details summary{cursor:pointer;font-weight:600;color:var(--ink-2)}
+details[open] summary{margin-bottom:10px}
+code{font:12.5px var(--mono);background:var(--bg-2);padding:1px 5px;border-radius:4px}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style>
+
+<div class="app">
+ <header class="top">
+  <div class="brand">
+   <svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true"><ellipse cx="19" cy="19" rx="11" ry="16" transform="rotate(32 19 19)" fill="#93C572"/><ellipse cx="19" cy="19" rx="6.2" ry="10.5" transform="rotate(32 19 19)" fill="#E4F0C8"/><path d="M13.5 10.5c2.4 5 6.6 11 11.5 17" stroke="#3F6B2A" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>
+   <div><div class="brand-name">DMT Sentiment Predictor</div><div class="brand-sub" id="dsLine">Loading dataset</div></div>
+  </div>
+  <div class="actions">
+   <input class="file" type="file" id="file" accept=".csv,.tsv,.txt,text/csv">
+   <label class="btn" for="file">Upload CSV</label>
+   <button class="btn" id="useSample" type="button">Use sample data</button>
+  </div>
+ </header>
+
+ <div id="notice" role="status" aria-live="polite"></div>
+
+ <div class="tabs" role="tablist" aria-label="Sections">
+  <button class="tab" role="tab" id="t-overview" data-tab="overview" aria-selected="true" aria-controls="p-overview">Overview</button>
+  <button class="tab" role="tab" id="t-sentiment" data-tab="sentiment" aria-selected="false" aria-controls="p-sentiment">Sentiment</button>
+  <button class="tab" role="tab" id="t-segments" data-tab="segments" aria-selected="false" aria-controls="p-segments">Segments</button>
+  <button class="tab" role="tab" id="t-model" data-tab="model" aria-selected="false" aria-controls="p-model">Success model</button>
+  <button class="tab" role="tab" id="t-predict" data-tab="predict" aria-selected="false" aria-controls="p-predict">Predict</button>
+ </div>
+
+ <section class="panel" id="p-overview" role="tabpanel" aria-labelledby="t-overview">
+  <div class="card tint">
+   <h2>Past launches</h2>
+   <p class="lead" id="ovSummary" style="margin-top:8px"></p>
+   <p class="note" id="ovCols" style="margin-top:6px"></p>
+   <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" type="button" data-go="predict">Predict a new product</button>
+   <details style="align-self:center"><summary>Upload format</summary><p class="note">Any layout works. Include a column with brand or product names (a brand column, a product column, or both) and a column with feedback. Feedback can be a number (4, 8/10, 85%), a word (strong, good, average, weak, poor), or a full review sentence. Optional columns: category, price, units sold. Without units sold, success is estimated from rating and how often each brand appears.</p></details></div>
+  </div>
+  <div class="grid" id="ovAlgos"></div>
+  <div class="card"><div class="card-head"><div><h3 id="mixTitle">Mood by category</h3><p>Share of feedback labelled positive, neutral and negative from the ratings.</p></div></div><div id="ovMix"></div></div>
+  <div class="card"><div class="card-head"><div><h3>Every brand in the data</h3><p>Success score ranks sales: 70 means the product outsold about 70% of the others. A score of 60 or more counts as a hit.</p></div></div><div class="scroll tall"><table class="tbl" id="ovTable"></table></div></div>
+ </section>
+
+ <section class="panel" id="p-sentiment" role="tabpanel" aria-labelledby="t-sentiment" hidden>
+  <div class="card">
+   <div class="card-head"><div><h3>Try a review</h3><p>Naive Bayes and the SVM were trained on the same reviews. Type anything and compare how each one reads it.</p></div></div>
+   <p class="note" id="tryNote" style="margin-bottom:10px"></p>
+   <div class="field"><label for="tryText">Review text</label><textarea id="tryText" style="min-height:90px">Battery life is great but the camera is not good.</textarea></div>
+   <div id="tryOut"></div>
+  </div>
+  <div class="grid2">
+   <div class="card"><h3>Naive Bayes on held-out reviews</h3><p class="note" id="nbNote" style="margin:6px 0 12px"></p><div id="cmNB"></div></div>
+   <div class="card"><h3>SVM on held-out reviews</h3><p class="note" id="svNote" style="margin:6px 0 12px"></p><div id="cmSV"></div></div>
+  </div>
+  <div class="card"><div class="card-head"><div><h3>Words that carry the sentiment</h3><p>Naive Bayes log-odds of a word appearing in positive versus negative reviews. A leading "not" marks a negated word.</p></div></div><div id="words" class="grid2"></div></div>
+ </section>
+
+ <section class="panel" id="p-segments" role="tabpanel" aria-labelledby="t-segments" hidden>
+  <div class="card">
+   <div class="card-head"><div><h3>K-Means brand groups</h3><p id="segDesc"></p></div>
+    <div class="seg" role="group" aria-label="Number of groups" id="kSeg"></div></div>
+   <div class="legend" id="segLegend"></div>
+   <div id="segChart"></div>
+   <p class="note" style="margin-top:8px" id="segNote"></p>
+  </div>
+  <div class="card"><h3 style="margin-bottom:10px">Group profiles</h3><div class="scroll"><table class="tbl" id="segTable"></table></div></div>
+ </section>
+
+ <section class="panel" id="p-model" role="tabpanel" aria-labelledby="t-model" hidden>
+  <div class="card">
+   <div class="card-head"><div><h3>Linear regression for success</h3><p id="regNote"></p></div></div>
+   <h4 style="margin-bottom:6px">What moves the score</h4>
+   <p class="note" style="margin-bottom:8px">Points on the 0 to 100 success score for one standard deviation more of each feature. Category rows compare against the first category.</p>
+   <div id="coefs"></div>
+  </div>
+  <div class="card"><div class="card-head"><div><h3>Actual against predicted</h3><p>Each point is a past product, predicted by a model that never saw it (5-fold cross-validation). Points near the dashed line are predicted well.</p></div></div><div id="avpChart"></div></div>
+ </section>
+
+ <section class="panel" id="p-predict" role="tabpanel" aria-labelledby="t-predict" hidden>
+  <form class="card" id="form" novalidate>
+   <div class="card-head"><div><h3>Describe the new product</h3><p>A name and a rating are enough. Add early reviews if you have them and the text models join in.</p></div></div>
+   <div class="form-grid">
+    <div class="field"><label for="pName">Brand or product name</label><input type="text" id="pName" value="Aurora Buds Pro" autocomplete="off"></div>
+    <div class="field"><label for="pRating">Rating</label><input type="text" id="pRating" value="4.2" autocomplete="off" aria-describedby="pRatingHint pRatingErr"><span class="hint" id="pRatingHint"></span><span class="hint" id="pRatingErr" role="alert" style="color:#9A3417"></span></div>
+    <div class="field" id="fCat"><label for="pCat">Category</label><select id="pCat"></select></div>
+    <div class="field" id="fPrice"><label for="pPrice" id="pPriceLab">Price</label><input type="number" id="pPrice" min="1" step="1" inputmode="numeric" value="2999"></div>
+   </div>
+   <div class="field" style="margin-top:16px"><label for="pText">Early reviews, one per line (optional)</label>
+    <textarea id="pText">Sound is superb and the bass is deep.
+Battery lasts two days, impressed by the battery life.
+Fit is comfortable but the case feels average.
+Call quality is not good, mic picks up noise.
+Great value for the price, would buy again.
+Pairing was quick and the noise cancellation works well.</textarea>
+    <span class="hint" id="pHint"></span></div>
+   <div style="margin-top:16px"><button class="btn primary" type="submit">Predict success</button></div>
+  </form>
+  <div id="predOut"></div>
+ </section>
+</div>
+<div class="tip" id="tip" hidden></div>
+<script>
+const ML=(function(){
+'use strict';
+const SEED=20261010;
+const CLS=['Positive','Neutral','Negative'];
+const TIERS=['Leading','Strong','Steady','Soft','Struggling'];
+const TIER_SETS={2:[0,4],3:[0,2,4],4:[0,1,3,4],5:[0,1,2,3,4]};
+const HIT_AT=60;
+
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function shuffle(arr,rng){for(let i=arr.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]]}return arr}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const mean=a=>a.reduce((s,x)=>s+x,0)/(a.length||1);
+const std=a=>{const m=mean(a);return Math.sqrt(mean(a.map(x=>(x-m)**2)))||1};
+const median=a=>{const s=[...a].sort((x,y)=>x-y),n=s.length;return n?(n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2):0};
+const argmax=a=>a.indexOf(Math.max(...a));
+const dot=(a,b)=>{let s=0;for(let i=0;i<a.length;i++)s+=a[i]*b[i];return s};
+const ratingToLabel=r=>r>=3.6?0:r>=2.6?1:2;
+
+/* ---------- sample dataset ---------- */
+const POS={o:['Really happy with this.','Great purchase.','Worth every rupee.','Exceeded my expectations.','Love it.','Very impressed.','Solid product, no complaints.'],
+ a:['The {a} is excellent.','{A} is superb for the price.','Loving the {a}.','The {a} feels premium.','Impressed by the {a}.','The {a} is not bad at all, actually great.','Nothing to complain about with the {a}.'],
+ c:['Highly recommend it.','Would buy again.','Delivery was quick too.','Great value overall.','Five stars from me.','Happy with the purchase.']};
+const NEU={o:['It is okay.','Decent for the price.','Average product.','Does the job.','Nothing special.'],
+ a:['The {a} is average.','{A} is fine, nothing great.','The {a} is okay but not impressive.','Mixed feelings about the {a}.','The {a} is acceptable.'],
+ c:['Might be fine for casual use.','Expected a bit more.','Fair for the price.','Neither good nor bad.','Three stars.']};
+const NEG={o:['Very disappointed.','Not worth the money.','Wish I had not bought this.','Poor experience overall.','Terrible product.','Regret buying this.'],
+ a:['The {a} is awful.','{A} stopped working within a week.','The {a} is not good at all.','Disappointed with the {a}.','The {a} is very poor.','Not happy with the {a}.'],
+ c:['Do not buy.','Returning it.','Customer support was unhelpful.','Waste of money.','Would not recommend.','Bad value for the price.']};
+const SAMPLE_CATS=[
+ {n:'Earbuds',base:2499,pop:0.35,asp:['sound','bass','battery life','noise cancellation','fit','call quality']},
+ {n:'Smartwatches',base:4999,pop:0.1,asp:['display','battery','step tracking','strap','heart rate sensor','app']},
+ {n:'Mobiles',base:15999,pop:-0.1,asp:['camera','battery','display','performance','charging speed','build']},
+ {n:'Kitchen appliances',base:3499,pop:0.2,asp:['heating','build quality','noise level','ease of cleaning','capacity','power']},
+ {n:'Backpacks',base:1499,pop:0.45,asp:['stitching','zip','comfort','storage space','water resistance','straps']},
+ {n:'Fitness gear',base:1999,pop:-0.2,asp:['grip','durability','comfort','finish','resistance','size']}];
+
+function makeSample(){
+ const rng=mulberry32(SEED);
+ const pre=['Zen','Aero','Nimbus','Volt','Terra','Lumi','Kite','Orbit','Pulse','Ember','Flux','Sora','Vanta','Mira'];
+ const suf=['One','Pro','Lite','S2','X','Max','Neo','Air','Go'];
+ const used=new Set(),rows=[];
+ const pick=a=>a[Math.floor(rng()*a.length)];
+ SAMPLE_CATS.forEach((c,ci)=>{
+  const clause=bank=>{const a=pick(c.asp);return pick(bank).replace('{a}',a).replace('{A}',a[0].toUpperCase()+a.slice(1))};
+  const review=s=>{
+   const ts=rng()<0.12?(s===1?(rng()<0.5?0:2):1):s;
+   const B=[POS,NEU,NEG][ts];const parts=[];
+   if(rng()<0.7)parts.push(pick(B.o));
+   parts.push(clause(B.a));
+   if(rng()<0.35)parts.push(clause(B.a));
+   if(rng()<0.6)parts.push(pick(B.c));
+   if(rng()<0.35){const o=[POS,NEU,NEG][ts===0?2:ts===2?0:(rng()<0.5?0:2)];parts.splice(parts.length>1?1:0,0,clause(o.a))}
+   return parts.join(' ')};
+  for(let j=0;j<9;j++){
+   let name,t=0;do{name=pre[(ci*5+j*3+t)%pre.length]+' '+suf[(j+ci+t)%suf.length];t++}while(used.has(name));used.add(name);
+   const q=0.12+0.83*Math.pow(rng(),0.85);
+   const ratio=0.55+rng()*1.1;
+   const price=Math.max(199,Math.round(c.base*ratio/100)*100-1);
+   const units=Math.round(Math.exp(8.1+2.6*(q-0.5)-0.9*(ratio-1)+c.pop+0.3*gauss(rng)));
+   const n=9+Math.floor(rng()*12)+(q>0.6?5:0);
+   for(let k=0;k<n;k++){
+    const pp=0.1+0.8*q,pn=0.55*(1-q),pu=Math.max(0.06,1-pp-pn),z=pp+pn+pu,r=rng()*z;
+    const s=r<pp?0:r<pp+pu?1:2;
+    const rating=s===0?(rng()<0.6?5:4):s===1?3:(rng()<0.55?1:2);
+    rows.push({product:name,category:c.n,price,units,review:review(s),rating,label:ratingToLabel(rating)});
+   }
+  }
+ });
+ return rows;
+}
+
+/* ---------- CSV ---------- */
+function parseCSV(text){
+ text=text.replace(/^﻿/,'');
+ const first=text.split(/\r?\n/)[0]||'';
+ const delim=[',','\t',';'].map(d=>[d,first.split(d).length]).sort((a,b)=>b[1]-a[1])[0][0];
+ const rows=[];let row=[],f='',q=false;
+ for(let i=0;i<text.length;i++){const ch=text[i];
+  if(q){if(ch==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}
+  else if(ch==='"')q=true;
+  else if(ch===delim){row.push(f);f=''}
+  else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(f);f='';if(row.some(x=>x.trim()!==''))rows.push(row);row=[]}
+  else f+=ch}
+ row.push(f);if(row.some(x=>x.trim()!==''))rows.push(row);
+ return rows;
+}
+/* ---------- flexible feedback parsing ---------- */
+const LEX={excellent:5,outstanding:5,superb:5,perfect:5,amazing:5,awesome:5,fantastic:5,best:5,brilliant:5,love:4.6,loved:4.6,great:4.5,
+ strong:4,good:4,high:4,positive:4,happy:4,satisfied:4,recommended:4,nice:4,like:4,liked:4,reliable:4,smooth:4,fast:4,comfortable:4,durable:4,premium:4,worth:4,impressed:4,solid:4,
+ average:3,medium:3,moderate:3,okay:3,ok:3,fair:3,neutral:3,mixed:3,normal:3,mid:3,decent:3.3,acceptable:3,
+ weak:2,low:2,poor:2,bad:2,negative:2,dislike:2,disliked:2,disappointing:2,disappointed:2,unhappy:2,slow:2,cheap:2.4,broken:1.5,defective:1.5,useless:1.5,overpriced:2,laggy:2,faulty:1.5,failed:1.8,
+ worst:1,terrible:1,awful:1,horrible:1,hate:1,hated:1,waste:1.2,
+ one:1,two:2,three:3,four:4,five:5};
+const NUMW=new Set(['one','two','three','four','five']);
+const INTENS=new Set(['very','extremely','highly','super','really']);
+const NEGATE=new Set(['not','no','never',"isn't","wasn't","don't"]);
+
+function lexRating(s){
+ const w=String(s).toLowerCase().match(/[a-z']+/g)||[];
+ if(!w.length||w.length>4)return null;
+ const vals=[];let neg=false,int=false;
+ for(const t of w){
+  if(INTENS.has(t)){int=true;continue}
+  if(NEGATE.has(t)){neg=true;continue}
+  if(LEX[t]!==undefined){let v=LEX[t];if(int)v=clamp(3+(v-3)*1.4,1,5);if(neg)v=6-v;vals.push(v);neg=false;int=false}
+ }
+ return vals.length?mean(vals):null;
+}
+function polarity(text){
+ let sc=0;
+ for(const t of tokenize(text)){
+  const neg=t.startsWith('not_'),w=neg?t.slice(4):t,v=LEX[w];
+  if(v===undefined||NUMW.has(w))continue;
+  const s=v>=3.6?1:v<=2.6?-1:0;
+  sc+=neg?-s:s;
+ }
+ return sc;
+}
+const NUM_RE=/^[\s₹$€£]*(-?\d+(?:[.,]\d+)?)\s*(%|\/\s*(\d+(?:\.\d+)?)|out of\s*(\d+(?:\.\d+)?)|stars?|\*+)?\s*$/i;
+const numOf=v=>{const x=parseFloat(String(v==null?'':v).replace(/[^0-9.\-]/g,''));return isFinite(x)?x:NaN};
+function toR5(v,S){return clamp(1+4*(v-S.min)/((S.max-S.min)||1),1,5)}
+function scaleOf(max,min){const mx=max<=1?1:max<=5?5:max<=10?10:max<=100?100:max;return {max:mx,min:(mx<=1||mx>=100||min<1)?0:1}}
+function rateNumber(str,S){
+ const m=NUM_RE.exec(String(str));if(!m)return null;
+ const v=parseFloat(m[1].replace(',','.'));if(!isFinite(v))return null;
+ let S2;
+ if(m[2]==='%')S2={min:0,max:100};
+ else if(m[3]||m[4]){const d=parseFloat(m[3]||m[4]);S2={max:d,min:d<=1?0:d<=5?1:0}}
+ else if(m[2]&&/star|\*/i.test(m[2]))S2={min:1,max:5};
+ else S2=v<=S.max?S:scaleOf(v,1);
+ return toR5(v,S2);
+}
+function parseRate(str,S){const r=rateNumber(str,S);return r!==null?r:lexRating(str)}
+function readRating(M,str){return parseRate(String(str==null?'':str).trim(),M.scale)}
+
+function colStats(vals){
+ const v=vals.map(x=>String(x).trim()).filter(x=>x!=='');
+ const n=v.length||1,set=new Set(),nums=[];let numC=0,words=0,lexC=0;
+ for(const s of v){
+  set.add(s.toLowerCase());words+=s.split(/\s+/).length;
+  const m=NUM_RE.exec(s);
+  if(m){numC++;const x=parseFloat(m[1].replace(',','.'));if(isFinite(x))nums.push(m[3]||m[4]?Math.min(x,parseFloat(m[3]||m[4])):x)}
+  else if(lexRating(s)!==null)lexC++;
+ }
+ return {n:v.length,numShare:numC/n,lexShare:lexC/n,avgWords:words/n,uniq:set.size/n,distinct:set.size,nums};
+}
+function detect(table){
+ const heads=table[0].map(h=>String(h).trim());
+ const norm=heads.map(h=>h.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim());
+ const body=table.slice(1,801);
+ const cols=heads.map((_,j)=>colStats(body.map(r=>r[j]==null?'':r[j])));
+ const hint=norm.map(h=>/user|author|reviewer|buyer|\bdate\b|\btime\b|timestamp|\burl\b|\blink\b|customer (name|id)/.test(h)||h==='id'?'skip':
+  /units|sold|sales|quantity|qty|orders|volume/.test(h)?'units':
+  /price|mrp|cost|amount/.test(h)?'price':
+  /categor|segment|department|genre|\btype\b|kind|\bgroup\b/.test(h)?'cat':
+  /review|comment|feedback|remark|opinion|description|\bbody\b|content|summary|\btext\b|\bnote/.test(h)?'text':
+  /rating|stars?|score|grade|quality|sentiment|polarity|verdict|strength|satisf|label|\brank\b|\bclass\b/.test(h)?'rate':
+  /brand|product|item|model|company|maker|manufactur|vendor|seller|sku|\bname\b|title/.test(h)?'name':'');
+ const D={name:[],text:-1,rate:-1,price:-1,cat:-1,units:-1};
+ const used=new Set();
+ const isText=s=>s.avgWords>=3&&s.numShare<0.5&&s.lexShare<0.6;
+ heads.forEach((_,j)=>{if(hint[j]==='name'&&D.name.length<2&&cols[j].numShare<0.6){D.name.push(j);used.add(j)}});
+ ['price','units','cat'].forEach(r=>{const j=hint.indexOf(r);if(j>=0&&!used.has(j)&&(r==='cat'||cols[j].numShare>0.6)){D[r]=j;used.add(j)}});
+ heads.forEach((_,j)=>{
+  if(used.has(j)||(hint[j]!=='text'&&hint[j]!=='rate'))return;
+  const s=cols[j];
+  if(isText(s)){if(D.text<0){D.text=j;used.add(j)}}
+  else if(s.numShare>0.5||s.lexShare>0.4){if(D.rate<0){D.rate=j;used.add(j)}}
+  else if(D.text<0&&s.avgWords>=2){D.text=j;used.add(j)}
+ });
+ if(!D.name.length){
+  const j=heads.findIndex((_,j)=>!used.has(j)&&hint[j]!=='skip'&&cols[j].numShare<0.5&&cols[j].lexShare<0.5&&cols[j].avgWords<=6);
+  if(j>=0){D.name.push(j);used.add(j)}
+ }
+ if(D.rate<0&&D.text<0){
+  let j=heads.findIndex((_,j)=>!used.has(j)&&hint[j]!=='skip'&&isText(cols[j]));
+  if(j>=0){D.text=j;used.add(j)}
+  j=heads.findIndex((_,j)=>{const s=cols[j];return !used.has(j)&&hint[j]!=='skip'&&(s.lexShare>0.5||(s.numShare>0.8&&s.nums.length&&Math.max.apply(null,s.nums)<=100&&s.distinct<=Math.max(12,s.n*0.5)))});
+  if(j>=0){D.rate=j;used.add(j)}
+ }
+ D.heads=heads;D.cols=cols;
+ D.scale=D.rate>=0&&cols[D.rate].nums.length?scaleOf(Math.max.apply(null,cols[D.rate].nums),Math.min.apply(null,cols[D.rate].nums)):{min:1,max:5};
+ return D;
+}
+function toRows(table){
+ if(table.length<2)throw new Error('The file has no data rows.');
+ const D=detect(table);
+ if(!D.name.length)throw new Error('Could not find a column with brand or product names. Add a column named brand or product.');
+ if(D.text<0&&D.rate<0)throw new Error('Could not find a review or rating column. Add a column named review, rating or feedback.');
+ const S=D.scale,words=['one','two','three','four','five'],out=[];
+ let inferred=0;
+ for(const r of table.slice(1)){
+  const name=D.name.map(j=>String(r[j]==null?'':r[j]).trim()).filter(Boolean).join(' ');
+  if(!name)continue;
+  let text=D.text>=0?String(r[D.text]==null?'':r[D.text]).trim():'',rating=null;
+  if(D.rate>=0){
+   const c=String(r[D.rate]==null?'':r[D.rate]).trim();
+   if(c){rating=parseRate(c,S);if(rating!==null&&!text&&rateNumber(c,S)===null)text=c}
+  }
+  if(rating===null&&text){const q=lexRating(text);rating=q!==null?q:clamp(3+0.9*polarity(text),1,5);inferred++}
+  if(rating===null)continue;
+  if(!text)text='rated '+words[Math.round(rating)-1]+' stars';
+  out.push({product:name,review:text,rating,label:ratingToLabel(rating),
+   category:D.cat>=0?(String(r[D.cat]==null?'':r[D.cat]).trim()||'General'):'General',
+   price:D.price>=0?numOf(r[D.price]):NaN,units:D.units>=0?numOf(r[D.units]):NaN});
+ }
+ const ents=new Set(out.map(r=>r.product));
+ if(out.length<20||ents.size<6)throw new Error('Found '+out.length+' usable rows across '+ents.size+' brands or products. The models need at least 20 rows and 6 distinct names.');
+ const h=j=>j>=0?D.heads[j]:null;
+ return {rows:out,info:{name:D.name.map(h).join(' + '),text:h(D.text),rate:h(D.rate),price:h(D.price),cat:h(D.cat),units:h(D.units),
+  inferred,textless:D.text<0,scale:S,rows:out.length,entities:ents.size}};
+}
+
+/* ---------- text pipeline ---------- */
+const NEGW=new Set(['not','no','never','hardly','without','nothing','cannot']);
+const STOP=new Set(('a an the and or but if so of to in on at for with this that these those it its is are was were be been am i me my we our you your he she they them their as by from have has had do does did will would can could should just very really also than then there here which who what when where how all any some more most other into over out up down about after before again too only own same such both each few nor ca wo').split(' '));
+function tokenize(text){
+ const out=[];
+ const sents=String(text).toLowerCase().replace(/can['’]t/g,'can not').replace(/won['’]t/g,'will not').replace(/n['’]t\b/g,' not').split(/[.!?,;:\n]+/);
+ for(const s of sents){
+  const w=s.match(/[a-z]+/g)||[];let neg=0;
+  for(const t of w){
+   if(NEGW.has(t)){neg=2;continue}
+   if(STOP.has(t)||t.length<2)continue;
+   out.push(neg>0?'not_'+t:t);if(neg>0)neg--;
+  }
+ }
+ return out;
+}
+function buildVocab(docs,minDf,max){
+ const df=new Map();
+ docs.forEach(d=>new Set(d).forEach(t=>df.set(t,(df.get(t)||0)+1)));
+ const items=[...df].filter(([t,c])=>c>=minDf).sort((a,b)=>b[1]-a[1]).slice(0,max);
+ const idx=new Map();items.forEach(([t],i)=>idx.set(t,i));
+ return {idx,words:items.map(x=>x[0]),df:items.map(x=>x[1]),size:items.length};
+}
+
+/* ---------- Naive Bayes ---------- */
+function trainNB(docs,labels,vocab){
+ const V=vocab.size,counts=[0,1,2].map(()=>new Float64Array(V)),tot=[0,0,0],n=[0,0,0];
+ docs.forEach((d,i)=>{const c=labels[i];n[c]++;d.forEach(t=>{const j=vocab.idx.get(t);if(j!==undefined){counts[c][j]++;tot[c]++}})});
+ const logp=counts.map((cn,c)=>Float64Array.from(cn,x=>Math.log((x+1)/(tot[c]+V))));
+ const prior=n.map(x=>Math.log((x+1)/(docs.length+3)));
+ return {logp,prior,counts,vocab};
+}
+function nbProba(m,doc){
+ const s=[m.prior[0],m.prior[1],m.prior[2]];
+ for(const t of doc){const j=m.vocab.idx.get(t);if(j!==undefined)for(let c=0;c<3;c++)s[c]+=m.logp[c][j]}
+ const mx=Math.max(...s),e=s.map(x=>Math.exp(x-mx)),z=e[0]+e[1]+e[2];
+ return e.map(x=>x/z);
+}
+
+/* ---------- linear SVM (Pegasos, one-vs-rest) ---------- */
+function tfidfVec(doc,vocab,idf){
+ const tf=new Map();
+ for(const t of doc){const j=vocab.idx.get(t);if(j!==undefined)tf.set(j,(tf.get(j)||0)+1)}
+ const v=[];let nrm=0;
+ tf.forEach((c,j)=>{const w=(1+Math.log(c))*idf[j];v.push([j,w]);nrm+=w*w});
+ nrm=Math.sqrt(nrm)||1;v.forEach(p=>{p[1]/=nrm});
+ return v;
+}
+function trainSVM(X,labels,V,rng){
+ const lambda=1e-3,epochs=30,W=[];
+ for(let c=0;c<3;c++){
+  const u=new Float64Array(V+1);let a=1,t=1;
+  const order=X.map((_,i)=>i);
+  for(let e=0;e<epochs;e++){
+   shuffle(order,rng);
+   for(const i of order){
+    t++;const eta=1/(lambda*t),y=labels[i]===c?1:-1;
+    let s=u[V];for(const [j,v] of X[i])s+=u[j]*v;
+    s*=a;
+    a*=(1-1/t);
+    if(y*s<1){const g=eta*y/a;for(const [j,v] of X[i])u[j]+=g*v;u[V]+=g}
+    if(a<1e-9){for(let j=0;j<=V;j++)u[j]*=a;a=1}
+   }
+  }
+  W.push(Float64Array.from(u,x=>x*a));
+ }
+ return {W,V};
+}
+function svmScores(m,vec){
+ return m.W.map(w=>{let s=w[m.V];for(const [j,v] of vec)s+=w[j]*v;return s});
+}
+
+/* ---------- linear regression (ridge) ---------- */
+function solve(A,b){
+ const n=b.length,M=A.map((r,i)=>[...r,b[i]]);
+ for(let i=0;i<n;i++){
+  let p=i;for(let r=i+1;r<n;r++)if(Math.abs(M[r][i])>Math.abs(M[p][i]))p=r;
+  [M[i],M[p]]=[M[p],M[i]];
+  const d=M[i][i]||1e-12;for(let j=i;j<=n;j++)M[i][j]/=d;
+  for(let r=0;r<n;r++)if(r!==i){const f=M[r][i];if(f)for(let j=i;j<=n;j++)M[r][j]-=f*M[i][j]}
+ }
+ return M.map(r=>r[n]);
+}
+function ridge(X,y,lam){
+ const p=X[0].length,A=Array.from({length:p},()=>new Array(p).fill(0)),b=new Array(p).fill(0);
+ X.forEach((x,k)=>{for(let i=0;i<p;i++){b[i]+=x[i]*y[k];for(let j=0;j<p;j++)A[i][j]+=x[i]*x[j]}});
+ for(let i=1;i<p;i++)A[i][i]+=lam;
+ return solve(A,b);
+}
+
+/* ---------- K-Means ---------- */
+const d2=(a,b)=>{let s=0;for(let i=0;i<a.length;i++){const d=a[i]-b[i];s+=d*d}return s};
+function km(X,k,rng){
+ const n=X.length;
+ const centers=[X[Math.floor(rng()*n)].slice()];
+ while(centers.length<k){
+  const ds=X.map(x=>Math.min(...centers.map(c=>d2(x,c)))),sum=ds.reduce((a,b)=>a+b,0);
+  let r=rng()*sum,i=0;for(;i<n-1;i++){r-=ds[i];if(r<=0)break}
+  centers.push(X[i].slice());
+ }
+ let labels=new Array(n).fill(-1);
+ for(let it=0;it<80;it++){
+  let moved=false;
+  X.forEach((x,i)=>{let b=0,bd=Infinity;centers.forEach((c,ci)=>{const d=d2(x,c);if(d<bd){bd=d;b=ci}});if(labels[i]!==b){labels[i]=b;moved=true}});
+  for(let c=0;c<k;c++){const m=X.filter((_,i)=>labels[i]===c);if(m.length)centers[c]=m[0].map((_,j)=>mean(m.map(r=>r[j])))}
+  if(!moved)break;
+ }
+ return {centers,labels,inertia:X.reduce((s,x,i)=>s+d2(x,centers[labels[i]]),0)};
+}
+function silhouette(X,labels,k){
+ const n=X.length;let tot=0;
+ for(let i=0;i<n;i++){
+  const sums=new Array(k).fill(0),cnt=new Array(k).fill(0);
+  for(let j=0;j<n;j++)if(j!==i){const c=labels[j];sums[c]+=Math.sqrt(d2(X[i],X[j]));cnt[c]++}
+  const own=labels[i];if(!cnt[own]){continue}
+  const a=sums[own]/cnt[own];let b=Infinity;
+  for(let c=0;c<k;c++)if(c!==own&&cnt[c])b=Math.min(b,sums[c]/cnt[c]);
+  if(isFinite(b))tot+=(b-a)/Math.max(a,b);
+ }
+ return tot/n;
+}
+
+/* ---------- build everything ---------- */
+function build(rows,opts){
+ opts=opts||{};
+ const rng=mulberry32(SEED);
+ const order=shuffle(rows.map((_,i)=>i),rng);
+ const nTest=Math.max(5,Math.round(rows.length*0.2));
+ const testIdx=order.slice(0,nTest),trainIdx=order.slice(nTest);
+ const docs=rows.map(r=>tokenize(r.review));
+ const vocab=buildVocab(trainIdx.map(i=>docs[i]),rows.length<200?1:2,3000);
+ const nb=trainNB(trainIdx.map(i=>docs[i]),trainIdx.map(i=>rows[i].label),vocab);
+ const idf=vocab.df.map(d=>Math.log((trainIdx.length+1)/(d+1))+1);
+ const svm=trainSVM(trainIdx.map(i=>tfidfVec(docs[i],vocab,idf)),trainIdx.map(i=>rows[i].label),vocab.size,rng);
+ svm.idf=idf;
+ const z3=()=>[[0,0,0],[0,0,0],[0,0,0]],cm={nb:z3(),svm:z3()};
+ testIdx.forEach(i=>{const t=rows[i].label;
+  cm.nb[t][argmax(nbProba(nb,docs[i]))]++;
+  cm.svm[t][argmax(svmScores(svm,tfidfVec(docs[i],vocab,idf)))]++});
+ const acc=c=>{let ok=0,all=0;c.forEach((r,i)=>r.forEach((v,j)=>{all+=v;if(i===j)ok+=v}));return all?ok/all:0};
+
+ /* products */
+ const pm=new Map();
+ rows.forEach(r=>{
+  let p=pm.get(r.product);
+  if(!p){p={name:r.product,category:r.category,price:NaN,units:NaN,reviews:0,ratingSum:0,lab:[0,0,0]};pm.set(r.product,p)}
+  p.reviews++;p.ratingSum+=r.rating;p.lab[r.label]++;
+  if(!(p.price>0)&&r.price>0)p.price=r.price;
+  if(!(p.units>0)&&r.units>0)p.units=r.units;
+ });
+ const P=[...pm.values()].filter(p=>p.reviews>=1);
+ const catMed={};
+ [...new Set(P.map(p=>p.category))].forEach(c=>{const k=P.filter(p=>p.category===c&&p.price>0).map(p=>p.price);catMed[c]=k.length?median(k):1});
+ const useUnits=P.every(p=>p.units>0);
+ P.forEach(p=>{
+  if(!(p.price>0))p.price=catMed[p.category]||1;
+  p.avg=p.ratingSum/p.reviews;p.pos=p.lab[0]/p.reviews;p.neu=p.lab[1]/p.reviews;p.neg=p.lab[2]/p.reviews;
+  p.lp=Math.log(p.price/(catMed[p.category]||1));
+  p.raw=useUnits?p.units:p.avg*(1+Math.log(p.reviews));
+ });
+ const sorted=P.map(p=>p.raw).sort((a,b)=>a-b);
+ P.forEach(p=>{
+  const lo=sorted.indexOf(p.raw),hi=sorted.lastIndexOf(p.raw);
+  p.score=100*((lo+hi)/2)/Math.max(1,sorted.length-1);p.hit=p.score>=HIT_AT;
+ });
+ const cats=[...new Set(P.map(p=>p.category))].sort();
+ const norm={lp:[mean(P.map(p=>p.lp)),std(P.map(p=>p.lp))],pos:[mean(P.map(p=>p.pos)),std(P.map(p=>p.pos))],neg:[mean(P.map(p=>p.neg)),std(P.map(p=>p.neg))]};
+ const M={rows,P,cats,norm,nb,svm,vocab,cm,acc:{nb:acc(cm.nb),svm:acc(cm.svm)},trainN:trainIdx.length,testN:testIdx.length,useUnits,catMed,cur:opts.cur||'',
+  meta:opts.meta||{sample:true},scale:(opts.meta&&opts.meta.scale)||{min:1,max:5},hasPrice:rows.some(r=>r.price>0),hasCat:cats.length>1,
+  stats:{reviews:rows.length,products:P.length,cats:cats.length,pos:rows.filter(r=>r.label===0).length/rows.length}};
+ P.forEach(p=>{p.z=featZ(M,p.lp,p.pos,p.neg)});
+ M.rateMap={pos:fitLine(P.map(p=>p.avg),P.map(p=>p.pos)),neg:fitLine(P.map(p=>p.avg),P.map(p=>p.neg))};
+ M.catStats={};
+ cats.forEach(c=>{const g=P.filter(p=>p.category===c);M.catStats[c]={n:g.length,hit:mean(g.map(p=>p.hit?1:0)),score:mean(g.map(p=>p.score)),median:catMed[c],
+  mix:[0,1,2].map(l=>g.reduce((s,p)=>s+p.lab[l],0)/g.reduce((s,p)=>s+p.reviews,0))}});
+
+ /* regression with 5-fold cross-validation */
+ const X=P.map(p=>xrow(M,p.z,p.category)),y=P.map(p=>p.score),LAM=1;
+ const idx=shuffle(P.map((_,i)=>i),mulberry32(SEED+7)),F=Math.min(5,P.length),pred=new Array(P.length);
+ for(let f=0;f<F;f++){
+  const te=idx.filter((_,k)=>k%F===f),tr=idx.filter((_,k)=>k%F!==f),b=ridge(tr.map(i=>X[i]),tr.map(i=>y[i]),LAM);
+  te.forEach(i=>{pred[i]=clamp(dot(b,X[i]),0,100)});
+ }
+ const ym=mean(y),sst=y.reduce((s,v)=>s+(v-ym)**2,0),sse=y.reduce((s,v,i)=>s+(v-pred[i])**2,0);
+ const beta=ridge(X,y,LAM);
+ const names=['Intercept','Price vs category median','Positive share','Negative share',...cats.slice(1).map(c=>'Category: '+c)];
+ M.reg={beta,names,cv:{r2:1-sse/sst,mae:mean(y.map((v,i)=>Math.abs(v-pred[i]))),pred,folds:F}};
+ clusterize(M,3);
+ return M;
+}
+function featZ(M,lp,pos,neg){return [(lp-M.norm.lp[0])/M.norm.lp[1],(pos-M.norm.pos[0])/M.norm.pos[1],(neg-M.norm.neg[0])/M.norm.neg[1]]}
+function xrow(M,z,cat){const r=[1,z[0],z[1],z[2]];for(let i=1;i<M.cats.length;i++)r.push(M.cats[i]===cat?1:0);return r}
+function regPredict(M,z,cat){return clamp(dot(M.reg.beta,xrow(M,z,cat)),0,100)}
+function catEffect(M,cat){
+ const e=c=>{const i=M.cats.indexOf(c);return i>0?M.reg.beta[3+i]:0};
+ const avg=M.cats.reduce((s,c)=>s+e(c)*M.catStats[c].n,0)/M.P.length;
+ return e(cat)-avg;
+}
+
+function clusterize(M,k){
+ k=clamp(k,2,Math.min(5,M.P.length-1));
+ const X=M.P.map(p=>p.z),rng=mulberry32(SEED+k);
+ let best=null;
+ for(let r=0;r<14;r++){const res=km(X,k,rng);if(!best||res.inertia<best.inertia)best=res}
+ const info=[...Array(k)].map((_,c)=>{const m=M.P.filter((_,i)=>best.labels[i]===c);
+  return {c,size:m.length,score:m.length?mean(m.map(p=>p.score)):0,hit:m.length?mean(m.map(p=>p.hit?1:0)):0,price:m.length?mean(m.map(p=>p.price)):0,pos:m.length?mean(m.map(p=>p.pos)):0,avg:m.length?mean(m.map(p=>p.avg)):0}});
+ const ranked=info.slice().sort((a,b)=>b.score-a.score);
+ const names=TIER_SETS[k];
+ ranked.forEach((o,r)=>{info[o.c].tierIdx=names[r];info[o.c].tier=TIERS[names[r]]});
+ M.P.forEach((p,i)=>{p.cl=best.labels[i];p.tier=info[p.cl].tier;p.tierIdx=info[p.cl].tierIdx});
+ M.cl={k,centers:best.centers,info,sil:silhouette(X,best.labels,k),inertia:best.inertia};
+ return M;
+}
+
+/* ---------- predict a new product ---------- */
+function fitLine(xs,ys){
+ const mx=mean(xs),my=mean(ys);let sxx=0,sxy=0;
+ xs.forEach((x,i)=>{sxx+=(x-mx)**2;sxy+=(x-mx)*(ys[i]-my)});
+ if(sxx<1e-9)return null;const b=sxy/sxx;return {a:my-b*mx,b};
+}
+function ratingProfile(M,r5){
+ let pos,neg;
+ if(M.rateMap.pos&&M.rateMap.neg&&M.P.length>=5){pos=clamp(M.rateMap.pos.a+M.rateMap.pos.b*r5,0,1);neg=clamp(M.rateMap.neg.a+M.rateMap.neg.b*r5,0,1)}
+ else{const sg=x=>1/(1+Math.exp(-x));pos=sg((r5-3.5)*2);neg=sg((2.5-r5)*2)}
+ if(pos+neg>1){const t=pos+neg;pos/=t;neg/=t}
+ return [pos,Math.max(0,1-pos-neg),neg];
+}
+function predict(M,inp){
+ const comments=(inp.comments||[]).map(s=>s.trim()).filter(Boolean);
+ const rawR=inp.rating==null?'':String(inp.rating).trim();
+ const r5=rawR!==''?readRating(M,rawR):null;
+ if(!comments.length&&r5===null)return null;
+ const n=comments.length;
+ let textProfile=null,nbMean=[0,0,0],nbVote=[0,0,0],svVote=[0,0,0],agree=0,nbP=[],svRaw=[];
+ if(n){
+  const docs=comments.map(tokenize);
+  nbP=docs.map(d=>nbProba(M.nb,d));
+  nbMean=[0,1,2].map(c=>mean(nbP.map(p=>p[c])));
+  svRaw=docs.map(d=>svmScores(M.svm,tfidfVec(d,M.vocab,M.svm.idf)));
+  docs.forEach((d,i)=>{const a=argmax(nbP[i]),b=argmax(svRaw[i]);nbVote[a]++;svVote[b]++;if(a===b)agree++});
+  textProfile=[0,1,2].map(c=>0.5*nbMean[c]+0.5*svVote[c]/n);
+ }
+ const rateProfile=r5!==null?ratingProfile(M,r5):null;
+ const profile=textProfile&&rateProfile?[0,1,2].map(c=>0.5*textProfile[c]+0.5*rateProfile[c]):(textProfile||rateProfile);
+ const source=textProfile&&rateProfile?'both':textProfile?'text':'rating';
+ const cat=M.cats.indexOf(inp.category)>=0?inp.category:M.cats[0];
+ const price=inp.price>0?inp.price:(M.catMed[cat]||1);
+ const z=featZ(M,Math.log(price/(M.catMed[cat]||1)),profile[0],profile[2]);
+ const reg=regPredict(M,z,cat);
+ let bi=0,bd=Infinity;
+ M.cl.centers.forEach((c,i)=>{const d=d2(z,c);if(d<bd){bd=d;bi=i}});
+ const grp=M.cl.info[bi];
+ const score=clamp(0.6*reg+0.4*grp.score,0,100);
+ const verdict=score>=75?'Likely hit':score>=60?'Promising':score>=40?'Uncertain':'At risk';
+ const bz=M.reg.beta;
+ let drivers=[{key:'Sentiment',pts:bz[2]*z[1]+bz[3]*z[2]}];
+ if(M.hasPrice)drivers.push({key:'Price',pts:bz[1]*z[0]});
+ if(M.hasCat)drivers.push({key:'Category',pts:catEffect(M,cat)});
+ drivers.sort((a,b)=>Math.abs(b.pts)-Math.abs(a.pts));
+ const similar=M.P.map(p=>({p,d:Math.sqrt(d2(z,p.z))+(p.category===cat?0:0.8)})).sort((a,b)=>a.d-b.d).slice(0,3).map(x=>x.p);
+ return {n,source,r5,category:cat,price,z,profile,textProfile,rateProfile,nbMean,nbVote,svVote,agree,reg,grp,score,verdict,drivers,similar,
+  posAvg:M.norm.pos[0],medPrice:M.catMed[cat],catHit:M.catStats[cat].hit,nbP,svRaw,comments,
+  estRating:1.5*profile[2]+3*profile[1]+4.6*profile[0]};
+}
+
+function explain(M,text){
+ const doc=tokenize(text);
+ const nbP=nbProba(M.nb,doc),sv=svmScores(M.svm,tfidfVec(doc,M.vocab,M.svm.idf));
+ const seen=new Set(),words=[];
+ doc.forEach(t=>{if(seen.has(t))return;seen.add(t);const j=M.vocab.idx.get(t);if(j===undefined)return;words.push({t,lo:M.nb.logp[0][j]-M.nb.logp[2][j]})});
+ words.sort((a,b)=>Math.abs(b.lo)-Math.abs(a.lo));
+ return {nbP,sv,words:words.slice(0,8),known:words.length,tokens:doc.length};
+}
+function topWords(M,count){
+ const nb=M.nb,out=[];
+ for(let j=0;j<nb.vocab.size;j++){const c=nb.counts[0][j]+nb.counts[1][j]+nb.counts[2][j];if(c>=4)out.push({t:nb.vocab.words[j],lo:nb.logp[0][j]-nb.logp[2][j]})}
+ out.sort((a,b)=>b.lo-a.lo);
+ return {pos:out.slice(0,count),neg:out.slice(-count).reverse()};
+}
+
+return {makeSample,parseCSV,toRows,readRating,build,clusterize,predict,explain,topWords,tokenize,TIERS,CLS,HIT_AT,mean,median};
+})();
+if(typeof module!=='undefined')module.exports=ML;
+</script>
+<script>
+(function(){
+'use strict';
+const $=s=>document.querySelector(s),$$=s=>Array.prototype.slice.call(document.querySelectorAll(s));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TIER_COL={Leading:'#3F7D3A',Strong:'#2F7FBF',Steady:'#C68A14',Soft:'#8A6BB0',Struggling:'#C4492F'};
+const SENT_COL=['#2F6B35','#C68A14','#C4492F'];
+const SENT_NAME=['Positive','Neutral','Negative'];
+let M=null,INFO=null,LAST=null;
+
+const pct=v=>Math.round(v*100)+'%';
+const money=v=>M.cur+Math.round(v).toLocaleString('en-IN');
+const num1=v=>(Math.round(v*10)/10).toFixed(1);
+const signed=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(1);
+
+function notice(msg,kind){const n=$('#notice');n.innerHTML=msg?'<div class="notice '+(kind||'')+'">'+esc(msg)+'</div>':''}
+
+/* ---------- tabs ---------- */
+function show(id){
+ $$('.tab').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.tab===id)));
+ $$('.panel').forEach(p=>{p.hidden=p.id!=='p-'+id});
+}
+$$('.tab').forEach(t=>t.addEventListener('click',()=>show(t.dataset.tab)));
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)show(g.dataset.go)});
+
+/* ---------- tooltip ---------- */
+const tip=$('#tip');
+function moveTip(e){
+ const t=e.target.closest&&e.target.closest('[data-tip]');
+ if(!t){tip.hidden=true;return}
+ tip.textContent=t.getAttribute('data-tip');tip.hidden=false;
+ const w=tip.offsetWidth,h=tip.offsetHeight;let x=e.clientX+14,y=e.clientY+14;
+ if(x+w>innerWidth-8)x=e.clientX-w-14;if(y+h>innerHeight-8)y=e.clientY-h-14;
+ tip.style.left=Math.max(8,x)+'px';tip.style.top=Math.max(8,y)+'px';
+}
+document.addEventListener('pointermove',moveTip);
+document.addEventListener('pointerdown',moveTip);
+document.addEventListener('scroll',()=>{tip.hidden=true},true);
+
+/* ---------- load data ---------- */
+function load(rows,info){
+ const t0=performance.now();
+ M=ML.build(rows,{cur:info.sample?'₹':'',meta:info});
+ INFO=info;LAST=null;
+ const unit=M.meta.textless?'ratings':'reviews';
+ $('#dsLine').textContent=(info.sample?'Sample data':info.fileName)+' · '+M.stats.products+' brands · '+M.stats.reviews+' '+unit;
+ const sel=$('#pCat');sel.innerHTML=M.cats.map(c=>'<option>'+esc(c)+'</option>').join('');
+ $('#pPriceLab').textContent='Price'+(M.cur?' ('+M.cur+')':'');
+ $('#fCat').hidden=!M.hasCat;$('#fPrice').hidden=!M.hasPrice;
+ const ex=M.scale.max>=100?'82':M.scale.max===10?'7.5':'4.2';
+ $('#pRating').placeholder=ex+', 8/10 or strong';
+ $('#pRatingHint').textContent='A number, a fraction such as 8/10, a percentage, or a word such as strong, good, average or weak. Optional if you paste reviews.';
+ if(info.sample){$('#pName').value='Aurora Buds Pro';$('#pRating').value='4.2';sel.value='Earbuds';$('#pPrice').value=2999;$('#pText').value=SAMPLE_COMMENTS;$('#pHint').textContent='Example input, replace it with your own. Reviews are optional when you enter a rating.'}
+ else{$('#pName').value='';$('#pRating').value='';sel.value=M.cats[0];$('#pPrice').value=M.hasPrice?Math.round(M.catMed[M.cats[0]]):'';$('#pText').value='';$('#pHint').textContent='Optional. Paste early reviews, one per line, to add the text models to the prediction.'}
+ renderAll();
+ if(info.sample)notice('');
+ else{
+  const bits=['brand names from “'+info.name+'”'];
+  if(info.rate)bits.push('ratings from “'+info.rate+'”');
+  if(info.text)bits.push('review text from “'+info.text+'”');
+  if(info.price)bits.push('price from “'+info.price+'”');
+  if(info.cat)bits.push('category from “'+info.cat+'”');
+  if(info.units)bits.push('units sold from “'+info.units+'”');
+  notice('Read '+info.rows+' rows: '+bits.join(', ')+'.'+(info.inferred?' '+info.inferred+' rows had no rating, so their mood was inferred from the wording.':'')+' All four models trained in '+Math.max(1,Math.round(performance.now()-t0))+' ms.','ok');
+ }
+}
+const SAMPLE_COMMENTS=$('#pText').value;
+
+/* ---------- render ---------- */
+function renderAll(){renderOverview();renderSentiment();renderSegments();renderModel();runPredict()}
+
+function renderOverview(){
+ const s=M.stats,hits=M.P.filter(p=>p.hit).length,unit=M.meta.textless?'ratings':'reviews';
+ $('#ovSummary').innerHTML='<b>'+s.reviews+' '+unit+'</b> across <b>'+s.products+' brands or products</b>'+(M.hasCat?' in <b>'+s.cats+' categories</b>':'')+'. '+pct(s.pos)+' of them are positive and '+hits+' count as hits. '+(M.useUnits?'Success is measured by units sold.':'No units column was found, so success is estimated from average rating and how often each brand appears.');
+ $('#ovCols').textContent=M.meta.sample?'Sample data: brand names, review sentences and 1 to 5 star ratings.':
+  'Columns used: '+[ 'brand “'+M.meta.name+'”',M.meta.rate&&'rating “'+M.meta.rate+'”',M.meta.text&&'review “'+M.meta.text+'”',M.meta.price&&'price “'+M.meta.price+'”',M.meta.cat&&'category “'+M.meta.cat+'”',M.meta.units&&'units “'+M.meta.units+'”'].filter(Boolean).join(', ')+'.';
+ const feat=M.hasPrice?'price against their category and by review mood':'review mood';
+ const algos=[
+  {k:'Text',n:'Naive Bayes',d:'Counts which words show up in positive, neutral and negative feedback, then scores new feedback by those odds.',m:pct(M.acc.nb),l:'accuracy on '+M.testN+' unseen rows'},
+  {k:'Text',n:'Support Vector Machine',d:'Draws a linear boundary through weighted word features to separate the three moods. Used as a second opinion on every review.',m:pct(M.acc.svm),l:'accuracy on '+M.testN+' unseen rows'},
+  {k:'Segments',n:'K-Means clustering',d:'Groups brands by '+feat+', so a new product can be matched to its peers.',m:M.cl.sil.toFixed(2),l:'silhouette, '+M.cl.k+' groups'},
+  {k:'Forecast',n:'Linear regression',d:'Learns how '+(M.hasPrice?'price, ':'')+'rating mood'+(M.hasCat?' and category':'')+' add up to a 0 to 100 success score for past launches.',m:M.reg.cv.r2.toFixed(2),l:'R², typical error ±'+Math.round(M.reg.cv.mae)+' points'}];
+ $('#ovAlgos').innerHTML=algos.map(a=>'<div class="card algo"><div class="kind">'+a.k+'</div><h3>'+a.n+'</h3><p>'+a.d+'</p><div class="metric"><b>'+a.m+'</b><span>'+a.l+'</span></div></div>').join('');
+ const rows=M.cats.map(c=>{const st=M.catStats[c],lab=M.hasCat?c:'All brands';
+  return '<div class="mixrow"><div class="lab">'+esc(lab)+'</div><div class="bar" role="img" aria-label="'+esc(lab)+': '+st.mix.map((v,i)=>pct(v)+' '+SENT_NAME[i].toLowerCase()).join(', ')+'">'+st.mix.map((v,i)=>'<span style="width:'+(v*100).toFixed(2)+'%;background:'+SENT_COL[i]+'" data-tip="'+esc(lab+'\n'+SENT_NAME[i]+': '+pct(v))+'"></span>').join('')+'</div><div class="num">'+st.mix.map(v=>Math.round(v*100)).join(' / ')+'%</div></div>'}).join('');
+ $('#ovMix').innerHTML='<div class="legend">'+SENT_NAME.map((n,i)=>'<span><i style="background:'+SENT_COL[i]+'"></i>'+n+'</span>').join('')+'<span class="muted">Right column reads positive / neutral / negative</span></div>'+rows;
+ $('#mixTitle').textContent=M.hasCat?'Mood by category':'Overall mood';
+ renderTable();
+}
+function renderTable(){
+ const rows=M.P.slice().sort((a,b)=>b.score-a.score);
+ $('#ovTable').innerHTML='<thead><tr><th>Brand / product</th>'+(M.hasCat?'<th>Category</th>':'')+(M.hasPrice?'<th class="num">Price</th>':'')+'<th class="num">Rows</th><th class="num">Avg rating /5</th><th class="num">Positive</th><th>Success score</th><th>Group</th></tr></thead><tbody>'+
+ rows.map(p=>'<tr><td><b>'+esc(p.name)+'</b></td>'+(M.hasCat?'<td>'+esc(p.category)+'</td>':'')+(M.hasPrice?'<td class="num">'+money(p.price)+'</td>':'')+'<td class="num">'+p.reviews+'</td><td class="num">'+p.avg.toFixed(1)+'</td><td class="num">'+pct(p.pos)+'</td><td><span class="mono">'+Math.round(p.score)+'</span><span class="scorebar"><i style="width:'+p.score+'%"></i></span> '+(p.hit?'<span class="muted" style="font-size:12px">hit</span>':'')+'</td><td><span class="dot" style="background:'+TIER_COL[p.tier]+'"></span>'+p.tier+'</td></tr>').join('')+'</tbody>';
+}
+
+/* ----- sentiment tab ----- */
+function cmTable(cm){
+ const h=SENT_NAME;
+ return '<div class="scroll"><table class="tbl cm"><thead><tr><th>Actual</th>'+h.map(x=>'<th>Read as '+x.toLowerCase()+'</th>').join('')+'<th>Recall</th></tr></thead><tbody>'+
+ cm.map((row,i)=>{const t=row.reduce((a,b)=>a+b,0)||1;return '<tr><th>'+h[i]+'</th>'+row.map((v,j)=>'<td class="'+(i===j?'diag':'')+'" style="background:rgba(63,107,42,'+(0.06+0.5*v/t).toFixed(2)+')">'+v+'</td>').join('')+'<td class="mono">'+Math.round(100*row[i]/t)+'%</td></tr>'}).join('')+'</tbody></table></div>';
+}
+function wordChips(list,cls){return '<div class="chips">'+list.map(w=>'<span class="chip '+cls+'">'+esc(w.t.replace('not_','not '))+' <b>'+(w.lo>=0?'+':'−')+Math.abs(w.lo).toFixed(1)+'</b></span>').join('')+'</div>'}
+function renderSentiment(){
+ $('#nbNote').textContent='Overall accuracy '+pct(M.acc.nb)+' on '+M.testN+' reviews held back from training. Rows are the true label.';
+ $('#svNote').textContent='Overall accuracy '+pct(M.acc.svm)+' on the same '+M.testN+' reviews. Rows are the true label.';
+ $('#cmNB').innerHTML=cmTable(M.cm.nb);$('#cmSV').innerHTML=cmTable(M.cm.svm);
+ const tw=ML.topWords(M,12);
+ $('#words').innerHTML='<div><h4 style="margin-bottom:8px">Pull toward positive</h4>'+wordChips(tw.pos,'p')+'</div><div><h4 style="margin-bottom:8px">Pull toward negative</h4>'+wordChips(tw.neg,'n')+'</div>';
+ $('#tryNote').textContent=M.meta.textless?'This dataset has ratings but no review sentences, so the text models learned from rating words such as \u201Cstrong\u201D, \u201Cweak\u201D or \u201Crated four stars\u201D. Type one of those to see them work.':'';
+ runTry();
+}
+function probRows(vals,fmt){return vals.map((v,i)=>'<div class="prob"><span>'+SENT_NAME[i]+'</span><div class="tr"><i style="width:'+Math.max(0,Math.min(100,fmt.w(v)))+'%;background:'+SENT_COL[i]+'"></i></div><span class="v">'+fmt.t(v)+'</span></div>').join('')}
+function runTry(){
+ const text=$('#tryText').value.trim();
+ if(!text){$('#tryOut').innerHTML='<div class="empty" style="margin-top:16px">Type a review to see both models read it.</div>';return}
+ const r=ML.explain(M,text),a=r.nbP.indexOf(Math.max.apply(null,r.nbP)),b=r.sv.indexOf(Math.max.apply(null,r.sv));
+ const agree=a===b;
+ $('#tryOut').innerHTML='<div class="duo"><div><h4>Naive Bayes</h4><div class="verdict-line"><span class="pill s'+a+'">'+SENT_NAME[a]+'</span><span class="muted" style="font-size:13px">'+pct(r.nbP[a])+' confident</span></div>'+probRows(r.nbP,{w:v=>v*100,t:pct})+'</div>'+
+ '<div><h4>Support Vector Machine</h4><div class="verdict-line"><span class="pill s'+b+'">'+SENT_NAME[b]+'</span><span class="muted" style="font-size:13px">'+(agree?'agrees with Naive Bayes':'disagrees with Naive Bayes')+'</span></div>'+probRows(r.sv,{w:v=>(v+1.5)/3*100,t:v=>(v>=0?'+':'−')+Math.abs(v).toFixed(2)})+'<p class="note" style="margin-top:6px">Bars show the decision score for each mood. The highest score wins.</p></div></div>'+
+ (r.words.length?'<div style="margin-top:14px"><h4 style="margin-bottom:8px">Words that moved Naive Bayes</h4><div class="chips">'+r.words.map(w=>'<span class="chip '+(w.lo>=0?'p':'n')+'">'+esc(w.t.replace('not_','not '))+' <b>'+(w.lo>=0?'+':'−')+Math.abs(w.lo).toFixed(1)+'</b></span>').join('')+'</div></div>':'<p class="note" style="margin-top:12px">None of these words appear in the training reviews, so both models fall back on the overall mix of moods.</p>');
+}
+$('#tryText').addEventListener('input',()=>{if(M)runTry()});
+
+/* ----- segments ----- */
+function niceTicks(lo,hi){
+ const c=[200,500,1000,2000,5000,10000,20000,50000,100000,200000,500000,1000000];
+ let t=c.filter(v=>v>=lo&&v<=hi);
+ if(t.length<3){t=[];for(let i=0;i<5;i++){const v=Math.exp(Math.log(lo)+(Math.log(hi)-Math.log(lo))*i/4);const m=Math.pow(10,Math.floor(Math.log10(v))-1);t.push(Math.round(v/m)*m)}}
+ return t;
+}
+const kfmt=v=>{const s=(M.cur||'');return v>=1000?s+(v/1000%1?(v/1000).toFixed(1):v/1000)+'k':s+Math.round(v)};
+function predPoint(){return LAST?{name:LAST.name,x:M.hasPrice?LAST.res.price:LAST.res.estRating,pos:LAST.res.profile[0]}:null}
+function scatter(pred){
+ const W=640,H=380,l=54,r=16,t=16,b=46,useP=M.hasPrice;
+ const xv=p=>useP?p.price:p.avg;
+ const xs=M.P.map(xv);if(pred)xs.push(pred.x);
+ let lo,hi,tr;
+ if(useP){lo=Math.log(Math.min.apply(null,xs)*0.88);hi=Math.log(Math.max.apply(null,xs)*1.12);tr=Math.log}
+ else{lo=Math.min(1,Math.min.apply(null,xs))-0.1;hi=Math.max(5,Math.max.apply(null,xs))+0.1;tr=v=>v}
+ const X=v=>l+(tr(v)-lo)/((hi-lo)||1)*(W-l-r),Y=v=>t+(1-v)*(H-t-b);
+ let s='<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Scatter of '+(useP?'price':'average rating')+' against positive share, coloured by group">';
+ [0,0.25,0.5,0.75,1].forEach(v=>{s+='<line class="grid-l" x1="'+l+'" x2="'+(W-r)+'" y1="'+Y(v)+'" y2="'+Y(v)+'"/><text x="'+(l-8)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+Math.round(v*100)+'%</text>'});
+ (useP?niceTicks(Math.exp(lo),Math.exp(hi)):[1,2,3,4,5]).forEach(v=>{const x=X(v);s+='<line class="grid-l" x1="'+x+'" x2="'+x+'" y1="'+t+'" y2="'+(H-b)+'"/><text x="'+x+'" y="'+(H-b+18)+'" text-anchor="middle">'+(useP?kfmt(v):v)+'</text>'});
+ s+='<line class="axis" x1="'+l+'" x2="'+(W-r)+'" y1="'+(H-b)+'" y2="'+(H-b)+'"/>';
+ s+='<text class="t" x="'+((l+W-r)/2)+'" y="'+(H-6)+'" text-anchor="middle">'+(useP?'Price, log scale':'Average rating out of 5')+'</text>';
+ s+='<text class="t" transform="translate(13 '+((t+H-b)/2)+') rotate(-90)" text-anchor="middle">Positive share</text>';
+ M.P.forEach(p=>{s+='<circle cx="'+X(xv(p)).toFixed(1)+'" cy="'+Y(p.pos).toFixed(1)+'" r="5.5" fill="'+TIER_COL[p.tier]+'" stroke="#fff" stroke-width="2"/>'});
+ M.cl.info.forEach(g=>{const m=M.P.filter(p=>p.cl===g.c);if(!m.length)return;
+  const cx=m.reduce((a,p)=>a+X(xv(p)),0)/m.length,cy=m.reduce((a,p)=>a+Y(p.pos),0)/m.length;
+  s+='<text class="lbl" x="'+cx.toFixed(1)+'" y="'+(cy-12).toFixed(1)+'" text-anchor="middle">'+g.tier+'</text>'});
+ M.P.forEach(p=>{s+='<circle cx="'+X(xv(p)).toFixed(1)+'" cy="'+Y(p.pos).toFixed(1)+'" r="12" fill="transparent" data-tip="'+esc(p.name+(M.hasCat?' · '+p.category:'')+'\n'+(M.hasPrice?'Price '+money(p.price)+' · ':'')+'Avg rating '+p.avg.toFixed(1)+' · '+pct(p.pos)+' positive\nSuccess score '+Math.round(p.score)+' · '+p.tier)+'"/>'});
+ if(pred){const x=X(pred.x),y=Y(pred.pos);
+  s+='<path d="M'+x+' '+(y-10)+'L'+(x+10)+' '+y+'L'+x+' '+(y+10)+'L'+(x-10)+' '+y+'Z" fill="#1F2B18" stroke="#fff" stroke-width="2"/><text class="lbl" x="'+x+'" y="'+(y-16)+'" text-anchor="middle">'+esc(pred.name||'New product')+'</text><circle cx="'+x+'" cy="'+y+'" r="13" fill="transparent" data-tip="'+esc((pred.name||'New product')+'\n'+pct(pred.pos)+' positive expected')+'"/>'}
+ return s+'</svg>';
+}
+function legendHTML(){return M.cl.info.slice().sort((a,b)=>a.tierIdx-b.tierIdx).map(g=>'<span><i style="background:'+TIER_COL[g.tier]+';border-radius:50%"></i>'+g.tier+'</span>').join('')+(LAST?'<span><i style="background:#1F2B18;transform:rotate(45deg) scale(.8)"></i>New product</span>':'')}
+function renderSegments(){
+ const ks=[2,3,4,5].filter(k=>k<M.P.length);
+ $('#kSeg').innerHTML=ks.map(k=>'<button type="button" data-k="'+k+'" aria-pressed="'+(k===M.cl.k)+'">'+k+' groups</button>').join('');
+ $('#segLegend').innerHTML=legendHTML();
+ $('#segChart').innerHTML=scatter(predPoint());
+ $('#segDesc').textContent='Brands are grouped by '+(M.hasPrice?'price against their category and by ':'')+'the mood of their ratings. Groups are ranked by how well their products actually sold.';
+ $('#segNote').textContent='Silhouette '+M.cl.sil.toFixed(2)+' (closer to 1 means tighter, better separated groups). Hover a dot for the product. The table below lists the same products.';
+ $('#segTable').innerHTML='<thead><tr><th>Group</th><th class="num">Brands</th>'+(M.hasPrice?'<th class="num">Avg price</th>':'')+'<th class="num">Positive</th><th class="num">Avg rating</th><th class="num">Avg success score</th><th class="num">Hit rate</th></tr></thead><tbody>'+
+ M.cl.info.slice().sort((a,b)=>a.tierIdx-b.tierIdx).map(g=>'<tr><td><span class="dot" style="background:'+TIER_COL[g.tier]+'"></span><b>'+g.tier+'</b></td><td class="num">'+g.size+'</td>'+(M.hasPrice?'<td class="num">'+money(g.price)+'</td>':'')+'<td class="num">'+pct(g.pos)+'</td><td class="num">'+g.avg.toFixed(1)+'</td><td class="num">'+Math.round(g.score)+'</td><td class="num">'+pct(g.hit)+'</td></tr>').join('')+'</tbody>';
+}
+$('#kSeg').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b||!M)return;ML.clusterize(M,+b.dataset.k);renderOverview();renderSegments();runPredict()});
+
+/* ----- success model ----- */
+function renderModel(){
+ const c=M.reg.cv;
+ $('#regNote').textContent='Cross-validated R\u00B2 is '+c.r2.toFixed(2)+', with a typical miss of '+Math.round(c.mae)+' points on the 0 to 100 score. Trained on '+M.P.length+' brands using '+['rating mood (positive and negative share)',M.hasPrice&&'price against category median',M.hasCat&&'category'].filter(Boolean).join(', ')+'.';
+ const rows=[];for(let i=1;i<M.reg.names.length;i++)if(i!==1||M.hasPrice)rows.push({n:i>=4?M.reg.names[i]+' (vs '+M.cats[0]+')':M.reg.names[i],v:M.reg.beta[i]});
+ const mx=Math.max.apply(null,rows.map(r=>Math.abs(r.v)))||1;
+ $('#coefs').innerHTML=rows.map(r=>{const w=Math.abs(r.v)/mx*50;return '<div class="coef"><span>'+esc(r.n)+'</span><div class="track"><i style="'+(r.v>=0?'left:50%':'right:50%')+';width:'+w.toFixed(1)+'%;background:'+(r.v>=0?'var(--pos)':'var(--neg)')+'"></i></div><span class="v '+(r.v>=0?'up':'down')+'">'+signed(r.v)+'</span></div>'}).join('');
+ const W=520,H=380,l=50,rr=16,t=14,b=44,X=v=>l+v/100*(W-l-rr),Y=v=>t+(1-v/100)*(H-t-b);
+ let s='<svg class="chart" style="max-width:560px" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Actual against cross-validated predicted success score">';
+ [0,25,50,75,100].forEach(v=>{s+='<line class="grid-l" x1="'+l+'" x2="'+(W-rr)+'" y1="'+Y(v)+'" y2="'+Y(v)+'"/><line class="grid-l" x1="'+X(v)+'" x2="'+X(v)+'" y1="'+t+'" y2="'+(H-b)+'"/><text x="'+(l-8)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+v+'</text><text x="'+X(v)+'" y="'+(H-b+18)+'" text-anchor="middle">'+v+'</text>'});
+ s+='<line x1="'+X(0)+'" y1="'+Y(0)+'" x2="'+X(100)+'" y2="'+Y(100)+'" stroke="#5B6B4E" stroke-width="1.5" stroke-dasharray="5 4"/>';
+ s+='<text class="t" x="'+((l+W-rr)/2)+'" y="'+(H-6)+'" text-anchor="middle">Actual success score</text><text class="t" transform="translate(13 '+((t+H-b)/2)+') rotate(-90)" text-anchor="middle">Predicted</text>';
+ M.P.forEach((p,i)=>{s+='<circle cx="'+X(p.score).toFixed(1)+'" cy="'+Y(c.pred[i]).toFixed(1)+'" r="5" fill="#3F7D3A" fill-opacity=".85" stroke="#fff" stroke-width="2"/>'});
+ M.P.forEach((p,i)=>{s+='<circle cx="'+X(p.score).toFixed(1)+'" cy="'+Y(c.pred[i]).toFixed(1)+'" r="11" fill="transparent" data-tip="'+esc(p.name+'\nActual '+Math.round(p.score)+' · predicted '+Math.round(c.pred[i]))+'"/>'});
+ $('#avpChart').innerHTML=s+'</svg>';
+}
+
+/* ----- predict ----- */
+function runPredict(){
+ const name=$('#pName').value.trim(),cat=$('#pCat').value,priceRaw=parseFloat($('#pPrice').value),ratingRaw=$('#pRating').value.trim(),comments=$('#pText').value.split(/\n+/);
+ const out=$('#predOut'),rerr=$('#pRatingErr');
+ rerr.textContent='';
+ if(ratingRaw&&ML.readRating(M,ratingRaw)===null){
+  rerr.textContent='That rating could not be read. Try 4.2, 8/10, 85% or a word such as strong or weak.';
+  LAST=null;out.innerHTML='<div class="empty">Fix the rating above to see the prediction.</div>';renderSegments();return;
+ }
+ const res=ML.predict(M,{category:cat,price:M.hasPrice?priceRaw:0,rating:ratingRaw,comments:comments});
+ if(!res){LAST=null;out.innerHTML='<div class="empty">Enter a rating, or paste at least one early review, then press Predict success. The prediction appears here.</div>';renderSegments();return}
+ LAST={name:name||'New product',res:res};
+ const sc=res.score,vcls=sc>=75?'v-hit':sc>=60?'v-prom':sc>=40?'v-unc':'v-risk',vmark=sc>=75?'▲':sc>=60?'◆':sc>=40?'●':'▼';
+ const cmp=res.price>res.medPrice*1.05?'above':res.price<res.medPrice*0.95?'below':'close to';
+ const bands=[['At risk',40],['Uncertain',20],['Promising',15],['Likely hit',25]];
+ const catWord=M.hasCat?esc(res.category)+' launches':'Past launches';
+ const drv=res.drivers.map(d=>{
+  const why=d.key==='Sentiment'?(res.source==='rating'?'A rating of '+esc(ratingRaw)+' lines up with about '+pct(res.profile[0])+' positive feedback in the past data, against '+pct(res.posAvg)+' on average.':pct(res.profile[0])+' of the feedback reads positive and '+pct(res.profile[2])+' negative, against '+pct(res.posAvg)+' positive across past brands.'):
+   d.key==='Price'?money(res.price)+' is '+cmp+' the median of '+money(res.medPrice)+(M.hasCat?' for '+esc(res.category):'')+'.':
+   catWord+' were hits '+pct(res.catHit)+' of the time in the past data.';
+  return '<div class="drv"><b>'+d.key+'</b><span class="pts '+(d.pts>=0?'up':'down')+'">'+signed(d.pts)+' pts</span><span class="why">'+why+'</span></div>'}).join('');
+ const sim=res.similar.map(p=>'<tr><td><b>'+esc(p.name)+'</b>'+(M.hasCat?'<br><span class="muted" style="font-size:12px">'+esc(p.category)+'</span>':'')+'</td>'+(M.hasPrice?'<td class="num">'+money(p.price)+'</td>':'')+'<td class="num">'+pct(p.pos)+'</td><td class="num">'+Math.round(p.score)+'</td><td>'+(p.hit?'Hit':'Miss')+'</td></tr>').join('');
+ const ratingNote=res.r5!==null?' The rating “'+esc(ratingRaw)+'” was read as '+res.r5.toFixed(1)+' out of 5.':'';
+ const textCards=res.n?
+  algoCard('Naive Bayes','Reads the reviews',res.nbVote[0]+' of '+res.n+' read positive','Average positive probability '+pct(res.nbMean[0])+'.')+
+  algoCard('Support Vector Machine','Second reading',res.svVote[0]+' of '+res.n+' read positive','Agrees with Naive Bayes on '+res.agree+' of '+res.n+' reviews.'):
+  algoCard('Naive Bayes','Reads the reviews','Not used','No review text was entered. Add reviews to include it.')+
+  algoCard('Support Vector Machine','Second reading','Not used','No review text was entered. The rating stood in for it.');
+ out.innerHTML=
+ '<div class="card"><div class="result"><div><div class="eyebrow">Success score for '+esc(name||'the new product')+'</div><div class="bigscore" style="margin-top:10px">'+Math.round(sc)+'<small>/ 100</small></div><div class="verdict '+vcls+'"><span aria-hidden="true">'+vmark+'</span>'+res.verdict+'</div></div>'+
+ '<div><div class="meter-wrap"><div class="meter" role="img" aria-label="Score '+Math.round(sc)+' on a 0 to 100 scale">'+bands.map((b,i)=>'<div class="b'+(i+1)+'" style="flex:'+b[1]+'"></div>').join('')+'<div class="marker" style="left:'+sc.toFixed(1)+'%"><b>'+Math.round(sc)+'</b></div></div><div class="meter-scale">'+bands.map(b=>'<span style="flex:'+b[1]+'">'+b[0]+'</span>').join('')+'</div></div>'+
+ '<p class="note" style="margin-top:14px">A score of '+Math.round(sc)+' means the product is expected to sell better than about '+Math.round(sc)+'% of past launches. Past predictions missed by about ±'+Math.round(M.reg.cv.mae)+' points, so read it as a range of '+Math.max(0,Math.round(sc-M.reg.cv.mae))+' to '+Math.min(100,Math.round(sc+M.reg.cv.mae))+'.'+ratingNote+'</p></div></div></div>'+
+ '<div class="grid">'+textCards+
+ algoCard('K-Means','Closest past group',res.grp.tier,res.grp.size+' similar brands, '+pct(res.grp.hit)+' of them were hits.')+
+ algoCard('Linear regression','Forecast',Math.round(res.reg)+' out of 100','Final score is 60% this forecast and 40% the group average of '+Math.round(res.grp.score)+'.')+'</div>'+
+ '<div class="grid2"><div class="card"><h3 style="margin-bottom:6px">What shapes the score</h3><p class="note" style="margin-bottom:6px">Points added or taken away compared with an average past brand.</p>'+drv+'</div>'+
+ '<div class="card"><h3 style="margin-bottom:6px">Closest past brands</h3><p class="note" style="margin-bottom:8px">Nearest in rating mood'+(M.hasPrice?' and price position':'')+(M.hasCat?', same category first':'')+'.</p><div class="scroll"><table class="tbl"><thead><tr><th>Brand / product</th>'+(M.hasPrice?'<th class="num">Price</th>':'')+'<th class="num">Positive</th><th class="num">Score</th><th>Result</th></tr></thead><tbody>'+sim+'</tbody></table></div></div></div>'+
+ '<div class="card"><h3 style="margin-bottom:10px">Where it lands among past brands</h3><div class="legend">'+legendHTML()+'</div>'+scatter(predPoint())+'</div>';
+ renderSegments();
+}
+function algoCard(n,k,big,small){return '<div class="card algo"><div class="kind">'+k+'</div><h3>'+n+'</h3><div class="metric" style="border-top:0;padding-top:0"><b style="font-size:22px">'+esc(big)+'</b></div><p>'+esc(small)+'</p></div>'}
+
+$('#form').addEventListener('submit',e=>{e.preventDefault();if(M)runPredict()});
+$('#pCat').addEventListener('change',()=>{if(!M)return;const p=$('#pPrice');if(!p.value)p.value=Math.round(M.catMed[$('#pCat').value]);runPredict()});
+$('#pPrice').addEventListener('change',()=>{if(M)runPredict()});
+$('#pRating').addEventListener('change',()=>{if(M)runPredict()});
+
+/* ---------- file + sample ---------- */
+$('#file').addEventListener('change',e=>{
+ const f=e.target.files&&e.target.files[0];if(!f)return;
+ if(f.size>8e6){notice('That file is over 8 MB. Keep only the brand, rating or review, and price columns and try again.','err');e.target.value='';return}
+ const rd=new FileReader();
+ rd.onload=()=>{try{const t=ML.toRows(ML.parseCSV(String(rd.result)));load(t.rows,Object.assign({sample:false,fileName:f.name},t.info))}catch(err){notice(err.message,'err')}e.target.value=''};
+ rd.onerror=()=>notice('The file could not be read. Try saving it again as CSV.','err');
+ rd.readAsText(f);
+});
+$('#useSample').addEventListener('click',()=>load(ML.makeSample(),{sample:true}));
+
+load(ML.makeSample(),{name:'Sample data',sample:true});
+})();
+</script>
+
+</body></html>
